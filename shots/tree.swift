@@ -143,7 +143,10 @@ func line<E: UIElement>(_ element: E) -> String {
         // and all, so a change in it is its own (`shots.keep_width`; a menu-bar
         // readout, NetworkMonitor#424).
         let keepsWidth = config.keepWidth.contains(r)
-        parts.append(!keepsWidth && (r == "AXStaticText" || hasNumber || containerRoles.contains(r))
+        // A search field is as wide as the room its toolbar gives it (NetworkMonitor#526:
+        // 38 points, once 36), so it keeps its height only, like a container.
+        let roomy = containerRoles.contains(r) || text(element, kAXSubroleAttribute) == "AXSearchField"
+        parts.append(!keepsWidth && (r == "AXStaticText" || hasNumber || roomy)
                      ? "h\(rounded(f.height))" : "\(rounded(f.width))x\(rounded(f.height))")
     }
     return parts.joined(separator: " ")

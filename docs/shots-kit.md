@@ -23,6 +23,11 @@ compares that **tree** with the one recorded when the picture was taken
 renamed setting or a moved section does. Because it reads the tree rather than looking at the
 picture, a check costs nothing and never tires.
 
+**Sizes** are to the nearest 4 points. A text, anything with a number in it, a container and a
+search field keep their height only: a text's width follows its words, a container narrows when
+a scroll bar comes with a longer list, and a toolbar's search field is as wide as the room the
+toolbar gives it (38 points one run and 36 the next, NetworkMonitor#526).
+
 **What's masked**, so that only the interface counts: numbers (with their separators); month and
 weekday names and the parts of the day (AM, PM, 下午, nachmittags) in every language the project
 shows, taken from macOS's own date formats for each (`languages` in the config, and the
@@ -258,7 +263,10 @@ It takes the app's Mac lane and `screen` (`mac-lane`, from the shared-mac plugin
 reads or takes windows. Reading a tree needs no focus; a picture, a look or a real click needs
 the window in front, which happens only while the Mac is idle (`MAC_LANE_IDLE`, 90 s by
 default). Otherwise those shots are reported as **not taken**, and why; nobody is ever asked to
-step away. It quits and relaunches the app, and however the run ends puts the installed copy
+step away. On a Mac whose menu bar hides itself, a shot of a status item or its popover
+shows the menu bar first, as a person does, with the pointer at the top of the screen, and puts
+the pointer back afterwards; that's a pointer move, so it's taken only while the Mac is idle too
+(NetworkMonitor#526). It quits and relaunches the app, and however the run ends puts the installed copy
 back running if it was, with its windows where they were.
 
 ## In a VM

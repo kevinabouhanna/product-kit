@@ -120,6 +120,12 @@ NetworkMonitor's first promoted beta.
   NetworkMonitor, Inbox, scanned 25 Nov): run again once the release is tagged, they start from that
   release, so the native review is empty and `notes` says 0 changes. Fixed, they'd start from the
   release before it; `facts` keeps reading the commit's own.
+- **#124 The menu bar, when it hides itself** (Bug, Now, Order 17.7; a gap from NetworkMonitor#526,
+  12 Dec): on a Mac whose menu bar hides itself, a check on that Mac's screen finds no status item
+  and no popover. Once the bar shows, a search through the status item never ends, since macOS 27
+  lists the app as the item's child. And a toolbar's search field is 38 points one run and 36 the
+  next. Fixed in tools 2.16.3: the menu bar shown as a person does, behind the idle gate; the app
+  left out of an element's children; a search field keeps its height only.
 
 ## Not in this phase
 
