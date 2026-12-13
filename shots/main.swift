@@ -268,6 +268,7 @@ struct ShotsKit {
                         }
                         if let language, let translator { shot = shot.localized(language, translator) }
                         try mac.hold("recording a window")
+                        try menuBar(for: shot.window)
                         try session.launch(shot.open)
                         let window = try session.window(shot.window)
                         session.place(window)
@@ -370,6 +371,7 @@ struct ShotsKit {
             // Shots that open the same window without clicks share a launch.
             if cached?.args != shot.open || cached?.window != shot.window || shot.click != nil {
                 cached = nil
+                try menuBar(for: shot.window)
                 try session.launch(shot.open)
                 cached = (shot.open, shot.window)
             }

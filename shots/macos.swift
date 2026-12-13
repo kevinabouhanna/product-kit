@@ -34,7 +34,14 @@ struct AXNode: UIElement {
         return CGRect(origin: origin, size: size)
     }
 
-    var children: [AXNode] { (attribute(ax, kAXChildrenAttribute) as? [AXUIElement] ?? []).map(AXNode.init) }
+    /// Without a child that's the app itself: on macOS 27 a status item lists its app as
+    /// its child, whose menu bar holds the item again, so a search through it never ended
+    /// (NetworkMonitor#526).
+    var children: [AXNode] {
+        (attribute(ax, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+            .filter { attribute($0, kAXRoleAttribute) as? String != kAXApplicationRole }
+            .map(AXNode.init)
+    }
 }
 
 // The masked tree's functions, on an app's accessibility elements as they are.
@@ -255,6 +262,52 @@ func needAway(_ what: String) throws {
     if !isAway() { throw NeedsAway(what: what) }
 }
 
+// MARK: - A hidden menu bar (NetworkMonitor#526)
+
+/// Whether this Mac hides its menu bar until the pointer reaches the top of the screen.
+/// Its status items aren't there then: an app launched while it's hidden has no
+/// extras menu bar in accessibility until it has shown once, and its popover has
+/// nothing to open from.
+var menuBarHides: Bool {
+    UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["_HIHideMenuBar"] as? Bool ?? false
+}
+
+/// Where the pointer was before the run showed the hidden menu bar.
+nonisolated(unsafe) var pointerBeforeMenuBar: CGPoint?
+
+/// Whether a shot's window is in the menu bar or opens from it: a status item, or
+/// its popover.
+func inMenuBar(_ window: String) -> Bool { window == "AXMenuBarItem" || window == "AXPopover" }
+
+/// Before launching for a shot: shows a hidden menu bar for a shot in it, as a person
+/// does, with the pointer at the top of the stage screen, and keeps it shown until
+/// a shot that isn't; then puts the pointer back. Moving the pointer needs the Mac
+/// idle, so otherwise the shot is reported as not taken, and why.
+func menuBar(for window: String) throws {
+    guard inMenuBar(window) else { return hideMenuBarAgain() }
+    guard menuBarHides, pointerBeforeMenuBar == nil, let screen = stage(),
+          let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
+    try needAway("the hidden menu bar shown")
+    let bounds = CGDisplayBounds(number.uint32Value)
+    pointerBeforeMenuBar = CGEvent(source: nil)?.location ?? CGPoint(x: bounds.midX, y: bounds.midY)
+    movePointer(to: CGPoint(x: bounds.midX, y: bounds.minY))
+    lastOwnInput = Date()
+    usleep(1_200_000)   // it slides down
+}
+
+/// The pointer back where it was, so the menu bar hides again.
+func hideMenuBarAgain() {
+    guard let saved = pointerBeforeMenuBar else { return }
+    pointerBeforeMenuBar = nil
+    movePointer(to: saved)
+}
+
+/// A real pointer move: warping it doesn't show the menu bar.
+func movePointer(to point: CGPoint) {
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?
+        .post(tap: .cghidEventTap)
+}
+
 // MARK: - Recording a window (product-kit#65)
 
 /// Writes what a ScreenCaptureKit stream shows to an MP4, frame by frame, as they come.
@@ -401,6 +454,7 @@ final class Mac: @unchecked Sendable {
 
     /// Puts the app back as it was, then lets the lanes go.
     func letGo() {
+        hideMenuBarAgain()
         let (frames, reopen): (SavedFrames?, Bool) = lock.withLock {
             defer { savedFrames = nil }
             return (savedFrames, installedWasRunning)
