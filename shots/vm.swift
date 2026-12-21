@@ -90,28 +90,33 @@ enum InVM {
         if let kind = special(from) { return [("", kind)] }
         var left: [(String, String)] = []
         var isFolder: ObjCBool = false
-        if fm.fileExists(atPath: from, isDirectory: &isFolder), isFolder.boolValue {
-            for rel in try fm.subpathsOfDirectory(atPath: from).sorted() {
-                if let kind = special(from + "/" + rel) { left.append((rel, kind)) }
-            }
-        }
+        let all = fm.fileExists(atPath: from, isDirectory: &isFolder) && isFolder.boolValue
+            ? try fm.subpathsOfDirectory(atPath: from).sorted() : []
+        for rel in all { if let kind = special(from + "/" + rel) { left.append((rel, kind)) } }
         guard !left.isEmpty else {
             let copied = runTool("/usr/bin/ditto", [from, to])
             guard copied.status == 0 else { throw Failure("couldn't copy \(from): \(copied.output)") }
             return []
         }
-        // ditto copies a folder whole, so the rest goes one by one.
+        // ditto copies a folder whole, so the rest goes one by one, from the
+        // same listing. The app may still be writing there: an entry gone
+        // meanwhile is passed over, and one that has become a socket left out.
         try fm.createDirectory(atPath: to, withIntermediateDirectories: true)
         let skip = Set(left.map { $0.0 })
-        for rel in try fm.subpathsOfDirectory(atPath: from).sorted() where !skip.contains(rel) {
+        for rel in all where !skip.contains(rel) {
             let source = from + "/" + rel, dest = to + "/" + rel
-            if (try? fm.attributesOfItem(atPath: source))?[.type] as? FileAttributeType == .typeDirectory {
+            guard let type = (try? fm.attributesOfItem(atPath: source))?[.type] as? FileAttributeType else { continue }
+            if type == .typeDirectory {
                 try fm.createDirectory(atPath: dest, withIntermediateDirectories: true)
                 continue
             }
+            if let kind = special(source) { left.append((rel, kind)); continue }
             try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
             let copied = runTool("/usr/bin/ditto", [source, dest])
-            guard copied.status == 0 else { throw Failure("couldn't copy \(source): \(copied.output)") }
+            guard copied.status == 0 else {
+                if (try? fm.attributesOfItem(atPath: source)) == nil { continue }
+                throw Failure("couldn't copy \(source): \(copied.output)")
+            }
         }
         return left
     }
