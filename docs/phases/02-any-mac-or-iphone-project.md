@@ -126,6 +126,10 @@ NetworkMonitor's first promoted beta.
   lists the app as the item's child. And a toolbar's search field is 38 points one run and 36 the
   next. Fixed in tools 2.16.3: the menu bar shown as a person does, behind the idle gate; the app
   left out of an element's children; a search field keeps its height only.
+- **#126 A socket in `vm.files`** (Bug, Now, Order 17.8; a gap from NetworkMonitor#932, 21 Dec):
+  a VM run stopped at "couldn't copy" when a copied folder held a socket (NetworkMonitor's browser
+  extension keeps one in its data folder), so no picture was taken. Fixed in tools 2.16.4: sockets,
+  FIFOs and devices are left out and named, the rest goes in.
 
 ## Not in this phase
 

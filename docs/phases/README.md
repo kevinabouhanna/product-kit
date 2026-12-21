@@ -9,7 +9,7 @@ Each phase is a milestone on GitHub and a page here; each plan is an issue, in t
 |---|---|---|
 | 3 | #110 A plan in files only: PLAN.md, ROADMAP.md, MILESTONES.md, nothing written to GitHub | [Phase 4: The plan at a glance](04-the-plan-at-a-glance.md) |
 | 17.5 | #86 test-ios fails now and then: "more rows and a new time change nothing" | [Phase 2: Any Mac or iPhone project](02-any-mac-or-iphone-project.md) |
-| 17.7 | #124 shots-kit misses the status item and its popover when the menu bar hides itself, and a search field's width flips (gap from NetworkMonitor) | [Phase 2: Any Mac or iPhone project](02-any-mac-or-iphone-project.md) |
+| 17.8 | #126 shots-kit's VM run fails on a socket in a copied folder | [Phase 2: Any Mac or iPhone project](02-any-mac-or-iphone-project.md) |
 
 ## Next
 

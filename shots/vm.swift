@@ -72,6 +72,50 @@ enum InVM {
         return walk(dir)
     }
 
+    /// `from`, a file or a folder, copied to `to` (with ditto, so its
+    /// attributes go too), leaving out what only means something to the
+    /// process that has it open: sockets, FIFOs and devices (product-kit#126).
+    /// Returns what was left out, by its path under `from` ("" for `from`
+    /// itself) and its kind.
+    static func copyLeavingOutSpecials(_ from: String, to: String) throws -> [(String, String)] {
+        let fm = FileManager.default
+        func special(_ path: String) -> String? {
+            switch (try? fm.attributesOfItem(atPath: path))?[.type] as? FileAttributeType {
+            case .typeSocket?: return "a socket"
+            case .typeCharacterSpecial?, .typeBlockSpecial?: return "a device"
+            case .typeUnknown?: return "a FIFO"
+            default: return nil
+            }
+        }
+        if let kind = special(from) { return [("", kind)] }
+        var left: [(String, String)] = []
+        var isFolder: ObjCBool = false
+        if fm.fileExists(atPath: from, isDirectory: &isFolder), isFolder.boolValue {
+            for rel in try fm.subpathsOfDirectory(atPath: from).sorted() {
+                if let kind = special(from + "/" + rel) { left.append((rel, kind)) }
+            }
+        }
+        guard !left.isEmpty else {
+            let copied = runTool("/usr/bin/ditto", [from, to])
+            guard copied.status == 0 else { throw Failure("couldn't copy \(from): \(copied.output)") }
+            return []
+        }
+        // ditto copies a folder whole, so the rest goes one by one.
+        try fm.createDirectory(atPath: to, withIntermediateDirectories: true)
+        let skip = Set(left.map { $0.0 })
+        for rel in try fm.subpathsOfDirectory(atPath: from).sorted() where !skip.contains(rel) {
+            let source = from + "/" + rel, dest = to + "/" + rel
+            if (try? fm.attributesOfItem(atPath: source))?[.type] as? FileAttributeType == .typeDirectory {
+                try fm.createDirectory(atPath: dest, withIntermediateDirectories: true)
+                continue
+            }
+            try fm.createDirectory(atPath: (dest as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            let copied = runTool("/usr/bin/ditto", [source, dest])
+            guard copied.status == 0 else { throw Failure("couldn't copy \(source): \(copied.output)") }
+        }
+        return left
+    }
+
     /// Every file under a folder, by its path from there, without `.git`'s.
     static func walk(_ dir: URL) -> [String] {
         guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
@@ -196,8 +240,9 @@ enum InVM {
                 let name = (path as NSString).lastPathComponent
                 let holder = share.appendingPathComponent("files/\(i)")
                 try fm.createDirectory(at: holder, withIntermediateDirectories: true)
-                let copied = runTool("/usr/bin/ditto", [path, holder.appendingPathComponent(name).path])
-                guard copied.status == 0 else { throw Failure("couldn't copy \(file): \(copied.output)") }
+                let left = try copyLeavingOutSpecials(path, to: holder.appendingPathComponent(name).path)
+                for (rel, kind) in left { print("shots-kit: left out \(rel.isEmpty ? file : "\(file)/\(rel)"), \(kind): only this Mac's process can use it") }
+                guard fm.fileExists(atPath: holder.appendingPathComponent(name).path) else { continue }
                 let there = path.hasPrefix(home + "/") ? "\"$HOME\"/" + q(String(path.dropFirst(home.count + 1))) : q(path)
                 script.append("mkdir -p \"$(dirname \(there))\" && rm -rf \(there) && ditto \"$s\"/files/\(i)/\(q(name)) \(there)")
             }

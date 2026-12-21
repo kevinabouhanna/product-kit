@@ -76,7 +76,7 @@ import ApplicationServices
 import CryptoKit
 import ScreenCaptureKit
 
-let shotsKitVersion = "2.16.3"
+let shotsKitVersion = "2.16.4"
 
 // MARK: - Config
 
