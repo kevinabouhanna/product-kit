@@ -282,7 +282,8 @@ there; the commands that read files stay here.
    from this Mac (other apps' icons, its time zone).
 2. Into a shared folder go the tool itself, the app (the manifest's, or `--app`; zipped, as a
    bundle's links don't survive the shared folder), a copy of the project's and the site's files
-   (what git tracks), `vm.files`, and what `vm.prepare` made.
+   (what git tracks), `vm.files`, and what `vm.prepare` made. A socket, FIFO or device in
+   `vm.files` is left out and named: only a process on this Mac can use it (#126).
 3. `mac-vm run --display <vm.display>` boots a clone with that screen: of the project's own
    image (`vm.image`), or of the golden one. Inside, the app is quit, installed where the
    manifest says unless that's the same app already (so what an image approved for it stays),

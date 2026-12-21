@@ -80,7 +80,7 @@ printf '%s\n' "$@" >"$FAKE/args"
 share=""
 while [ $# -gt 0 ]; do case "$1" in --share) share="$2"; shift 2 ;; --display) shift 2 ;; --) shift; break ;; *) shift ;; esac; done
 printf '%s' "${@: -1}" >"$FAKE/script"
-(cd "$share" && find . -type f | sort) >"$FAKE/shared"
+(cd "$share" && find . ! -type d | sort) >"$FAKE/shared"
 mkdir -p "$share/site/shots/trees"; echo tree >"$share/site/shots/trees/main.txt"
 echo retaken >"$share/site/assets/main.png"
 echo "another session's change" >>"$SITE/index.html"
@@ -103,15 +103,20 @@ share_dir="$(grep -A1 -x -- --share "$FAKE/args" | tail -n 1)"
 expect "the shared folder is removed afterwards" '[ -n "$share_dir" ] && [ ! -e "$share_dir" ]'
 cp "$TMP/index.before" "$SITE/index.html"; : >"$SITE/assets/main.png"; rm -rf "$SITE/shots/trees"
 echo data >"$TMP/history.db"
+# A data folder with a socket in it, as an app keeps for its helpers (#126).
+mkdir -p "$TMP/Data/Lists"; echo list >"$TMP/Data/Lists/a.txt"; echo usage >"$TMP/Data/usage.json"
+python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$TMP/Data/app.sock"
 cat >"$APP/.product-kit.json" <<EOF
 {"repo": "me/app", "shots": {"site": "../app-site", "repo_assets": "docs/assets.json",
- "vm": {"default": true, "display": "2400x1600", "files": ["$TMP/history.db", "~/no-such-file-here"], "setup": "./first-run.sh",
+ "vm": {"default": true, "display": "2400x1600", "files": ["$TMP/history.db", "~/no-such-file-here", "$TMP/Data"], "setup": "./first-run.sh",
         "image": "myapp", "prepare": "pwd >\"\$SHOTS_VM_DIR/made-here.txt\""}}}
 EOF
 out="$(cd "$APP" && PATH="$FAKE/bin:$PATH" sk check --app "$TMP/App.app")"
 expect "vm.default runs in a VM without --vm, with the config's display" 'grep -qx 2400x1600 "$FAKE/args"'
 expect "vm.files go in and to the same place, and a missing one is said" \
   'grep -qx "./files/0/history.db" "$FAKE/shared" && grep -q "ditto \"\$s\"/files/0/.history.db. .$TMP/history.db.$" "$FAKE/script" && grep -q "no-such-file-here isn.t on this Mac" <<<"$out"'
+expect "a folder with a socket goes in without it, its other files all there, and says so (#126)" \
+  'grep -qx "./files/2/Data/Lists/a.txt" "$FAKE/shared" && grep -qx "./files/2/Data/usage.json" "$FAKE/shared" && ! grep -q "app.sock" "$FAKE/shared" && grep -q "left out .*Data/app.sock, a socket" <<<"$out" && grep -q "ditto \"\$s\"/files/2/.Data." "$FAKE/script"'
 expect "vm.setup runs inside, from the project, before the pictures" 'grep -q "^SHOTS_APP=\"\$app\" /bin/bash -c .\./first-run.sh.$" "$FAKE/script"'
 expect "vm.image clones the project's image (#12)" 'grep -qx -- "--image" "$FAKE/args" && grep -qx myapp "$FAKE/args"'
 expect "vm.prepare runs here, in the project, and what it writes goes in" 'grep -qx "./prepared/made-here.txt" "$FAKE/shared"'
